@@ -22,13 +22,20 @@ class Prefs(context: Context) {
         get() = allowListText.lines().map { it.trim() }.filter { it.isNotEmpty() }
 
     fun addLog(number: String) {
-        val line = "${System.currentTimeMillis()}|$number"
-        val all = (listOf(line) + logLines()).take(50)
-        sp.edit().putString("log", all.joinToString("\n")).apply()
+        synchronized(LOCK) {
+            val line = "${System.currentTimeMillis()}|$number"
+            val all = (listOf(line) + logLines()).take(MAX_LOG)
+            sp.edit().putString("log", all.joinToString("\n")).apply()
+        }
     }
 
     fun logLines(): List<String> =
         (sp.getString("log", "") ?: "").lines().filter { it.isNotBlank() }
 
-    fun clearLog() = sp.edit().remove("log").apply()
+    fun clearLog() = synchronized(LOCK) { sp.edit().remove("log").apply() }
+
+    private companion object {
+        val LOCK = Any()
+        const val MAX_LOG = 50
+    }
 }

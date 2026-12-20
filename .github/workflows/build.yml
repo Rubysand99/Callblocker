@@ -3,6 +3,10 @@ name: Build APK
 on:
   push:
     branches: [main]
+    # Chỉ sửa tài liệu thì không build và không tạo Release mới
+    paths-ignore:
+      - '**.md'
+      - '.gitignore'
   workflow_dispatch:
 
 permissions:
@@ -20,14 +24,12 @@ jobs:
           java-version: 17
 
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.7
 
       - name: Chạy test
-        run: gradle :app:testDebugUnitTest --no-daemon
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
 
       - name: Build APK
-        run: gradle :app:assembleDebug --no-daemon
+        run: ./gradlew :app:assembleDebug --no-daemon
 
       - name: Đổi tên APK
         run: cp app/build/outputs/apk/debug/app-debug.apk ChanSo02.apk

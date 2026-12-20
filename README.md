@@ -8,7 +8,7 @@ App Android (Kotlin) tự động chặn các cuộc gọi đến có đầu s�
 - Chuẩn hóa số: `+84 28 ...`, `0084 28 ...` và `028 ...` đều được hiểu là số đầu 02.
 - Không chặn số di động (03, 05, 07, 08, 09).
 - Số có trong **danh bạ** luôn được cho qua (có thể tắt).
-- **Danh sách cho phép**: nhập số hoặc đầu số (vd `024`, `02838123456`) để không bị chặn.
+- **Danh sách cho phép**: nhập số hoặc đầu số (vd `024`, `02838123456`) để không bị chặn. Mục ngắn hơn 3 chữ số (vd `0`, `02`) bị bỏ qua để không vô tình tắt chặn.
 - Nhật ký 50 cuộc đã chặn gần nhất.
 
 ## Build
@@ -19,7 +19,9 @@ App Android (Kotlin) tự động chặn các cuộc gọi đến có đầu s�
 
 ## Kiểm thử
 
-`./gradlew test` chạy các test của `NumberRules` (chuẩn hóa số và danh sách cho phép).
+`./gradlew :app:testDebugUnitTest` chạy các test của `NumberRules` (chuẩn hóa số và danh sách cho phép).
+
+GitHub Actions tự test và build APK mỗi khi push lên `main` (trừ khi chỉ sửa file `.md`), rồi đăng lên Releases. APK là bản debug.
 
 ## Lưu ý
 

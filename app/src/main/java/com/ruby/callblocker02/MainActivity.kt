@@ -14,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 import java.util.Date
 
 class MainActivity : Activity() {
@@ -69,7 +70,7 @@ class MainActivity : Activity() {
         root.addView(allowEdit)
         root.addView(Button(this).apply {
             text = "Lưu danh sách cho phép"
-            setOnClickListener { prefs.allowListText = allowEdit.text.toString() }
+            setOnClickListener { saveAllowList(showMessage = true) }
         })
 
         root.addView(text("Cuộc gọi đã chặn gần đây:", 14f))
@@ -91,12 +92,35 @@ class MainActivity : Activity() {
         refresh()
     }
 
+    override fun onPause() {
+        super.onPause()
+        // Không để mất nội dung đang gõ khi thoát app mà chưa bấm Lưu
+        saveAllowList(showMessage = false)
+    }
+
+    private fun saveAllowList(showMessage: Boolean) {
+        val text = allowEdit.text.toString()
+        prefs.allowListText = text
+        if (!showMessage) return
+        val entries = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val ignored = entries.filterNot { NumberRules.isValidAllowEntry(it) }
+        val msg = if (ignored.isEmpty()) {
+            "Đã lưu ${entries.size} mục"
+        } else {
+            "Đã lưu. Bỏ qua mục quá ngắn (cần ít nhất ${NumberRules.MIN_ALLOW_LENGTH} chữ số): " +
+                ignored.joinToString(", ")
+        }
+        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+    }
+
     private fun refresh() {
         status.text = if (hasRole()) "✅ Đã bật bảo vệ" else "⚠️ Chưa bật: bấm nút bên dưới và chọn app này"
         val lines = prefs.logLines()
-        logView.text = if (lines.isEmpty()) "(chưa có)" else lines.joinToString("\n") {
-            val (t, n) = it.split("|", limit = 2)
-            DateFormat.format("dd/MM HH:mm", Date(t.toLong())).toString() + "  " + n
+        logView.text = if (lines.isEmpty()) "(chưa có)" else lines.joinToString("\n") { line ->
+            val parts = line.split("|", limit = 2)
+            val time = parts.getOrNull(0)?.toLongOrNull()
+            if (time == null || parts.size < 2) line
+            else DateFormat.format("dd/MM HH:mm", Date(time)).toString() + "  " + parts[1]
         }
     }
 
@@ -108,16 +132,28 @@ class MainActivity : Activity() {
 
     private fun requestScreeningRole() {
         val rm = getSystemService(RoleManager::class.java)
-        if (rm.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
-            @Suppress("DEPRECATION")
-            startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING), 1)
+        when {
+            !rm.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) ->
+                Toast.makeText(
+                    this,
+                    "Máy này không hỗ trợ ứng dụng lọc cuộc gọi. Cần Android 10 trở lên.",
+                    Toast.LENGTH_LONG
+                ).show()
+            rm.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) -> {
+                Toast.makeText(this, "Đã bật bảo vệ rồi", Toast.LENGTH_SHORT).show()
+                if (prefs.allowContacts) requestContactsPermission()
+            }
+            else -> {
+                // Quyền danh bạ được xin sau, trong onActivityResult, để hai hộp thoại không chồng nhau
+                @Suppress("DEPRECATION")
+                startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING), REQ_ROLE)
+            }
         }
-        requestContactsPermission()
     }
 
     private fun requestContactsPermission() {
         if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 2)
+            requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQ_CONTACTS)
         }
     }
 
@@ -125,5 +161,11 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         refresh()
+        if (requestCode == REQ_ROLE && hasRole() && prefs.allowContacts) requestContactsPermission()
+    }
+
+    private companion object {
+        const val REQ_ROLE = 1
+        const val REQ_CONTACTS = 2
     }
 }
